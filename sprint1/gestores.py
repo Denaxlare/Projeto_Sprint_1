@@ -59,13 +59,27 @@ class GestorAtivos:
     def remover(self, id_ativo):
         return self._repositorio.remover(id_ativo)
 
+    def adicionar_dependencia(self, id_dependente, id_origem, peso):
+        ativo_dependente = self._repositorio.buscar_por_id(id_dependente)
+        ativo_origem = self._repositorio.buscar_por_id(id_origem)
+        if ativo_dependente is None or ativo_origem is None:
+            raise ValueError("Um ou ambos os equipamentos não foram encontrados.")
+        ativo_dependente.adicionar_dependencia(id_origem, peso)
+        return ativo_dependente
+
+    def remover_dependencia(self, id_dependente, id_origem):
+        ativo_dependente = self._repositorio.buscar_por_id(id_dependente)
+        if ativo_dependente is None:
+            return None
+        return ativo_dependente.remover_dependencia(id_origem)
+
 
 class GestorVulnerabilidades:
     def __init__(self, repositorio):
         self._repositorio = repositorio
 
-    def cadastrar(self, id_ativo, severidade, status, descricao=""):
-        vulnerabilidade = Vulnerabilidade(severidade, status, descricao)
+    def cadastrar(self, id_ativo, severidade, status, descricao="", cve="", cvss=0.0):
+        vulnerabilidade = Vulnerabilidade(severidade, status, descricao, cve, cvss)
         return self._repositorio.cadastrar_vulnerabilidade(
             id_ativo,
             vulnerabilidade,
@@ -95,6 +109,14 @@ class GestorVulnerabilidades:
         if vulnerabilidade is None:
             return None
         vulnerabilidade.status = status
+        return vulnerabilidade
+    
+    def atualizar_cvss(self, id_ativo, id_vulnerabilidade, cve, cvss):
+        vulnerabilidade = self.buscar(id_ativo, id_vulnerabilidade)
+        if vulnerabilidade is None:
+            return None
+        vulnerabilidade.cve = cve
+        vulnerabilidade.cvss = float(cvss)
         return vulnerabilidade
 
     def remover(self, id_ativo, id_vulnerabilidade):

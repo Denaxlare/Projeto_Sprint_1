@@ -2,7 +2,7 @@ from . import modelos as estado
 from .modelos import Severidade, StatusTratamento
 from .auxiliares import InteracaoConsole
 from .gestores import GestorVulnerabilidades
-
+from .servicos_cve import ServicoNVD 
 
 class VulnerabilidadesConsole:
     def __init__(self, gestor_vulnerabilidades=None, interacao=None):
@@ -96,7 +96,44 @@ class VulnerabilidadesConsole:
                         )
                         objeto_vulnerabilidade.status = novo_status
                         print("Status alterado com sucesso.")
+                elif escolha == 3:
+                    cve_atual = objeto_vulnerabilidade.cve
+                    prompt_cve = (
+                        f"Digite o código CVE [{cve_atual}] (ou Enter para manter/buscar o atual): "
+                        if cve_atual
+                        else "Digite o código CVE (ex: CVE-2023-38606) ou deixe vazio: "
+                    )
+                    novo_cve = input(prompt_cve).strip().upper() or cve_atual
+                    cvss_encontrado = None
 
+                    if novo_cve:
+                        print(f"Buscando nota CVSS para {novo_cve} no NVD...")
+                        cvss_encontrado = ServicoNVD.buscar_score_cvss(novo_cve)
+                        if cvss_encontrado is not None:
+                            print(f"Pontuação CVSS encontrada: {cvss_encontrado}")
+
+                    if cvss_encontrado is not None:
+                        novo_cvss = cvss_encontrado
+                    else:
+                        while True:
+                            try:
+                                novo_cvss = float(input("Digite a nota CVSS (0.0 a 10.0): "))
+                                if 0.0 <= novo_cvss <= 10.0:
+                                    break
+                                print("A nota deve estar entre 0.0 e 10.0.")
+                            except ValueError:
+                                print("Digite um valor numérico válido.")
+
+                    self.gestor_vulnerabilidades.atualizar_cvss(
+                        id_ativo,
+                        id_vulnerabilidade,
+                        novo_cve,
+                        novo_cvss,
+                    )
+                    objeto_vulnerabilidade.cve = novo_cve
+                    objeto_vulnerabilidade.cvss = novo_cvss
+                    print("CVE e nota CVSS atualizados com sucesso.")
+                    
                 elif escolha == 0:
                     return
                 else:

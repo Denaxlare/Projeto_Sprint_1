@@ -2,18 +2,22 @@ from .ativos import AtivosConsole
 from .vulnerabilidades import VulnerabilidadesConsole
 from .persistencia import PersistenciaJSON
 from . import modelos as estado
+from .risco_console import RiscoConsole
 
 class MenuConsole:
     def __init__(self, acoes=None):
         if acoes is None:
             ativos = AtivosConsole()
             vulnerabilidades = VulnerabilidadesConsole()
+            risco = RiscoConsole()
             acoes = {
                 1: ativos.cadastrar_ativo,
                 2: ativos.consultar_ativos,
                 3: ativos.atualizar_ativo,
                 4: ativos.remover_ativo,
                 5: vulnerabilidades.gerenciamento_vulnerabilidades,
+                6: risco.gerenciar_dependencias,
+                7: risco.exibir_analise_risco,
             }
         self._acoes = acoes
 
@@ -25,6 +29,8 @@ class MenuConsole:
             print("3 - Atualização de ativos")
             print("4 - Exclusão de ativos")
             print("5 - Gerenciamento de vulnerabilidades")
+            print("6 - Cadastrar dependências entre equipamentos")
+            print("7 - Calcular e consultar análise de risco")
             print("0 - Sair")
 
             try:

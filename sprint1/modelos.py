@@ -35,10 +35,14 @@ class Vulnerabilidade:
         severidade,
         status,
         descricao="",
+        cve="",
+        cvss=0.0,
     ):
         self.severidade = severidade
         self.status = status
         self.descricao = descricao
+        self.cve = cve.strip().upper()
+        self.cvss = float(cvss)
 
     @classmethod
     def from_dict(cls, dados):
@@ -46,7 +50,18 @@ class Vulnerabilidade:
             Severidade[dados["severidade"]],
             StatusTratamento[dados["status"]],
             dados.get("descricao", ""),
+            dados.get("cve", ""),
+            dados.get("cvss", 0.0),
         )
+
+    def to_dict(self):
+        return {
+            "severidade": self.severidade.name,
+            "status": self.status.name,
+            "descricao": self.descricao,
+            "cve": self.cve,
+            "cvss": self.cvss,
+        }
 
 
 class Ativo:
@@ -59,7 +74,33 @@ class Ativo:
         self.setor = setor
         self.descricao = descricao
         self._vulnerabilidades = {}
+        self.dependencias = {}
+    def fator_exposicao(self):
+        """Fator polimórfico padrão que pondera o risco próprio."""
+        return 1.0
 
+    def adicionar_dependencia(self, id_origem, peso):
+        if id_origem == self.id:
+            raise ValueError("Um equipamento não pode depender de si mesmo (A_ii = 0).")
+        if not (0.0 <= peso < 1.0):
+            raise ValueError("O peso da dependência deve estar no intervalo [0, 1).")
+
+        soma_atual = 0.0
+
+        for ativo_id, peso in self.dependencias.items():
+            if ativo_id != id_origem:
+                soma_atual = soma_atual + peso
+
+        if soma_atual + peso >= 1.0:
+            raise ValueError(
+                f"A soma das dependências deste ativo atingiria {soma_atual + peso:.2f}. "
+                "Deve ser estritamente menor que 1.0 para garantir a invertibilidade do sistema."
+            )
+        self.dependencias[id_origem] = float(peso)
+
+    def remover_dependencia(self, id_origem):
+        return self.dependencias.pop(id_origem, None)
+    
     @classmethod
     def criar(cls, id_ativo, hostname, responsavel, tipo, status=StatusAtivo.ATIVO,
               setor="", descricao="", **detalhes):
@@ -81,7 +122,8 @@ class Ativo:
         )
 
     @classmethod
-    def from_dict(cls, id_ativo, dados):
+    def from_dict(cls, dados):
+        id_ativo = int(dados["id"])
         tipo = TipoAtivo[dados["tipo"]]
 
         detalhes_por_tipo = {
@@ -104,7 +146,7 @@ class Ativo:
             for nome in detalhes_por_tipo[tipo]
             if nome in dados
         }
-        return cls.criar(
+        ativo = cls.criar(
             id_ativo,
             dados["hostname"],
             dados["responsavel"],
@@ -114,6 +156,16 @@ class Ativo:
             dados.get("descricao", ""),
             **detalhes,
         )
+        dependencias_convertidas = {}
+        dicionario_json = dados.get("dependencias", {})
+
+        for k, v in dicionario_json.items():
+            chave_inteira = int(k)
+            valor_decimal = float(v)
+            dependencias_convertidas[chave_inteira] = valor_decimal
+
+        ativo.dependencias = dependencias_convertidas   
+        return ativo
 
     def adicionar_vulnerabilidade(self, id_vulnerabilidade, vulnerabilidade):
         if id_vulnerabilidade in self._vulnerabilidades:
@@ -131,6 +183,7 @@ class Ativo:
 
     def to_dict(self):
         return {
+            "id": self.id,
             "hostname": self.hostname,
             "responsavel": self.responsavel,
             "tipo": self.tipo.name,
@@ -138,14 +191,20 @@ class Ativo:
             "setor": self.setor,
             "descricao": self.descricao,
             **self._detalhes_dict(),
-            "vulnerabilidades": {
-                vid: {
+            "dependencias": {
+                str(k): v for k, v in self.dependencias.items()
+            },
+            "vulnerabilidades": [
+                {
+                    "id": vid,
                     "severidade": v.severidade.name,
                     "status": v.status.name,
                     "descricao": v.descricao,
+                    "id": vid,
+                    **v.to_dict(),
                 }
                 for vid, v in self.listar_vulnerabilidades()
-            },
+            ],
         }
 
     def _detalhes_dict(self):
@@ -159,6 +218,8 @@ class Ativo:
         print(f"Status: {self.status.name}")
         print(f"Setor: {self.setor}")
         print(f"Descrição: {self.descricao}")
+        print(f"Fator de Exposição: {self.fator_exposicao()}")
+        print(f"Dependências (ID -> Peso): {self.dependencias if self.dependencias else 'Nenhuma'}")
         print(f"Quantidade de vulnerabilidades: {len(self.listar_vulnerabilidades())}")
 
 

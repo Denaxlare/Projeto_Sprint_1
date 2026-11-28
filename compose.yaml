@@ -1,0 +1,9 @@
+services:
+  corretora-app:
+    build: .
+    container_name: container-corretora
+    restart: always
+    ports:
+    - "2226:8000"          
+    volumes:
+      - ./dados:/app/dados
