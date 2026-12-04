@@ -7,11 +7,3 @@ services:
     - "2226:5000"          
     volumes:
       - ./dados:/app/dados
-cat << 'EOF' >> compose.yaml
-
-networks:
-  default:
-    ipam:
-      config:
-        - subnet: 10.226.0.0/24
-EOF
